@@ -1,0 +1,67 @@
+# The negative gate: official Ghost + the shim, with credentials that cannot work. Started by
+# run.sh, which sets every variable. No port is published.
+name: ${GATE_PROJECT}
+
+x-mail: &mail
+  mail__transport: SMTP
+  mail__from: "Example Ltd <noreply@example.com>"
+  mail__options__host: shim
+  mail__options__port: 2525
+  # docs/INSTALL.md has both containers share these, so Ghost must not leak them either.
+  mail__options__tenantId: ${GATE_TENANT_ID}
+  mail__options__clientId: ${GATE_CLIENT_ID}
+  mail__options__clientSecret: ${GATE_SECRET}
+  mail__options__sender: ${GATE_SENDER}
+
+x-ghost: &ghost
+  NODE_ENV: production
+  database__client: better-sqlite3
+  database__connection__filename: /var/lib/ghost/content/data/gate.db
+  database__useNullAsDefault: "true"
+
+services:
+  shim:
+    image: ${NODE_SLIM}
+    init: true
+    working_dir: /app
+    # dist/cli.js rather than the installed command, which did not start before 0.1.2: the gate has
+    # to be able to judge older versions. tests/check.sh unit covers the installed command.
+    command: sh -c "node packages/ghost/dist/cli.js 2>&1 | tee /logs/shim.log"
+    environment:
+      <<: *mail
+      MISSIVUS_LISTEN_HOST: 0.0.0.0
+    volumes: ["${GATE_WORK}/repo:/app:ro", "logs:/logs"]
+  ghost:
+    image: ${GHOST}
+    environment:
+      <<: [*mail, *ghost]
+      url: http://ghost:2368
+      # The sign-in code would be needed to get in, and it travels by email.
+      security__staffDeviceVerification: "false"
+    volumes: ["ghost:/var/lib/ghost/content"]
+  ghost-codes:
+    image: ${GHOST}
+    environment:
+      <<: [*mail, *ghost]
+      url: http://ghost-codes:2368
+    volumes: ["ghost-codes:/var/lib/ghost/content"]
+  runner:
+    image: ${GHOST}
+    profiles: [runner]
+    entrypoint: [node, /gate/gate.mjs]
+    environment:
+      GATE_TENANT_ID:
+      GATE_CLIENT_ID:
+      GATE_SECRET:
+      GATE_SENDER:
+    volumes:
+      - ${GATE_DIR}:/gate:ro
+      - ${GATE_OUT}:/out
+      - logs:/logs:ro
+      - ghost:/ghost
+      - ghost-codes:/ghost-codes
+
+volumes:
+  logs:
+  ghost:
+  ghost-codes:
