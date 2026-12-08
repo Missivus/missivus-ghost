@@ -24,7 +24,7 @@ is out.
 | 10 | Microsoft's error reached visitors and staff through Ghost | Fixed in 0.1.2, gated in CI |
 | 11 | Redirects were followed with the client secret in the body | Fixed in 0.1.2 |
 | 12 | Error bodies were cut before they were redacted; private keys and Basic headers had no pattern | Fixed in 0.1.2 |
-| 13 | Requests to Microsoft had no timeout | Fixed in 0.1.2 |
+| 13 | Sending to Microsoft had no time limit | Fixed in 0.1.2 |
 
 ## Enforced and verified
 
@@ -52,7 +52,7 @@ parsed, not compared, not logged. There is nothing to leak.
 
 **10 — Error disclosure.** Ghost copies the SMTP reply into its API errors. Up to 0.1.1 that reply was
 Microsoft's whole answer, so an anonymous visitor asking for a sign-in link received the tenant ID and
-Microsoft's trace IDs in the response, and staff saw them when an invite failed. No secret was exposed.
+Microsoft's trace IDs in the response, and staff saw them when an invite failed. The error text did not contain the client secret.
 The reply is now always `The email could not be sent. An administrator can find the details in the
 Missivus log (reference: …).` The detail is logged under that reference. `--test-email` is the one
 place it is shown, to somebody who can already read the configuration. `tests/gate/` proves this
@@ -67,9 +67,10 @@ secret. No redirect is followed any more; a redirect is a failure like any other
 by `tests/fixtures/redaction-vectors.json`, derived from missivus-matomo v0.1.7, plus patterns for
 private keys and `Authorization: Basic`, `Digest` and `Negotiate`. AADSTS codes stay readable.
 
-**13 — Timeouts.** Every token, Graph and upload request is aborted after 30 seconds, reading the
-answer included, and fails like any other error. The limit is per request. A send is usually one or
-two requests, so in the worst case it can still outlast the 45 seconds Ghost waits.
+**13 — Deadline.** Every email Ghost sends has 40 seconds in all: token request, send and any retry
+after a 401 share them, reading the answers included. Ghost waits 45. When the time is up the running
+request is aborted, no further one is sent, and the email fails like any other. Other users of the
+transport who send attachments of 3 MB or more get the 40 seconds for each upload step instead.
 
 ## Accepted risks, with reasons
 

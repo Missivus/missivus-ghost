@@ -12,7 +12,7 @@ All notable changes to Missivus for Ghost. The format follows
 - **Microsoft's error details no longer reach visitors or staff.** Ghost repeats a mail error to
   whoever triggered the email, and Missivus gave it Microsoft's whole answer. An anonymous visitor
   asking for a sign-in link received the tenant ID and Microsoft's trace IDs in the response; staff
-  saw them when an invite failed. No secret was exposed. Ghost is now told "The email could not be
+  saw them when an invite failed. The error text did not contain the client secret. Ghost is now told "The email could not be
   sent" and a short reference. The full detail is in the Missivus log under that reference, **and no
   longer in Ghost's log**.
 - Redirects are never followed. A redirect from the token endpoint would have repeated the client
@@ -32,8 +32,9 @@ All notable changes to Missivus for Ghost. The format follows
 - **Node 22, 24 or 26 is required.** Node 20 reached its end of life in April 2026. Missivus refuses to
   start on Node 21 or older and on odd-numbered releases. It warns, and keeps running, on an outdated
   patch, on a line whose support has ended since, and on a newer LTS line.
-- Every request to Microsoft stops after 30 seconds and is reported like any other failure. Before,
-  a server that never answered could hold an email for minutes.
+- Every email to Microsoft stops after 40 seconds, token request and retry included, and is reported
+  like any other failure. Ghost waits 45. Before, a server that never answered could hold an email for
+  minutes.
 - Tested with Ghost 6.81.2.
 - The repository moved to the Missivus GitHub organisation; links updated (the old address redirects). Both packages' `repository` fields now point there.
 - ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the third-party softprops/action-gh-release (supply-chain hardening).

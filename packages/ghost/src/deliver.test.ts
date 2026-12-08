@@ -62,6 +62,15 @@ test('a Graph failure tells Ghost nothing but a reference, and the log has the d
     assert.notEqual(await publicReference(deliver(envelope, Buffer.from(MIME))), reference);
 });
 
+test('a send stopped at the deadline is a failure like any other', async () => {
+    const logger = new RecordingLogger();
+    const deliver = buildDeliver(testConfig(), logger, {
+        fetch: () => Promise.reject(new DOMException('The operation was aborted due to timeout', 'TimeoutError'))
+    });
+    const reference = await publicReference(deliver(envelope, Buffer.from(MIME)));
+    assert.match(logger.errors[0] ?? '', new RegExp(`\\(reference ${reference}\\): .*aborted due to timeout`));
+});
+
 test('an error that is not a GraphError is made public the same way', async () => {
     const logger = new RecordingLogger();
     const deliver = buildDeliver(testConfig(), logger, {fetch: new FakeFetch().fetch});

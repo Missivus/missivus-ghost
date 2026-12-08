@@ -58,7 +58,8 @@ depend on nodemailer.
 and quotes Microsoft. Log it, and pass on `error.toPublic('the name of your log')` instead: a generic
 sentence with a `reference` that you write next to the logged detail.
 
-Each request stops after 30 seconds (`timeoutMs`), and redirects are never followed.
+An email stops after 40 seconds, token request and retry included (`timeoutMs`); with attachments of
+3 MB or more, each upload step does. Redirects are never followed.
 
 Certificate files (as produced by the install guide, key + certificate in one PEM, optionally
 encrypted) load through the Node-only helper:

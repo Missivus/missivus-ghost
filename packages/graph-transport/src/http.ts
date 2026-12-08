@@ -6,8 +6,8 @@
  */
 import type {FetchLike} from './contracts.ts';
 
-/** Per request, body included. The PHP siblings use the same value. */
-export const REQUEST_TIMEOUT_MS = 30_000;
+/** For a whole email: token, send and any retry together. Ghost stops waiting after 45 seconds. */
+export const SEND_DEADLINE_MS = 40_000;
 
 export interface HttpReply {
     status: number;
@@ -16,15 +16,19 @@ export interface HttpReply {
 
 /**
  * The one way out to the network. Redirects are never followed: a 307 would repeat the body, and
- * the token request's body is the client secret. The signal also covers reading the answer.
+ * the token request's body is the client secret.
+ *
+ * `deadline` is shared by every request of one email, so each gets the time the others left. It also
+ * covers reading the answer. Once it has passed, nothing more is sent.
  */
 export async function request(
     fetchFn: FetchLike,
     url: string,
     init: {method: string; headers: Record<string, string>; body?: string | Uint8Array},
-    timeoutMs: number
+    deadline: AbortSignal
 ): Promise<HttpReply> {
-    const response = await fetchFn(url, {...init, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs)});
+    deadline.throwIfAborted();
+    const response = await fetchFn(url, {...init, redirect: 'manual', signal: deadline});
     return {status: response.status, body: await response.text()};
 }
 

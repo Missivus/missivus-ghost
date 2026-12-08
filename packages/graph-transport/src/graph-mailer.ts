@@ -9,7 +9,7 @@ import type {FetchLike, Logger} from './contracts.ts';
 import {nullLogger} from './contracts.ts';
 import {normaliseEndpoint} from './endpoint.ts';
 import {GraphError} from './errors.ts';
-import {errorText, request, REQUEST_TIMEOUT_MS} from './http.ts';
+import {errorText, request, SEND_DEADLINE_MS} from './http.ts';
 import type {HttpReply} from './http.ts';
 import {forceFrom} from './mime.ts';
 import type {Attachment, Message} from './message.ts';
@@ -33,7 +33,7 @@ export interface GraphMailerOptions {
     graphBaseUrl?: string;
     logger?: Logger;
     redactor?: Redactor;
-    /** Per request; 30 seconds by default. */
+    /** Milliseconds for a whole email; 40 seconds by default. See GraphMailer.deadline(). */
     timeoutMs?: number;
 }
 
@@ -69,7 +69,7 @@ export class GraphMailer {
         // A bearer token goes to this host. It is refused unless it is a bare https origin.
         this.graphBaseUrl = normaliseEndpoint(options.graphBaseUrl ?? 'https://graph.microsoft.com', 'graph_base_url');
         this.logger = options.logger ?? nullLogger;
-        this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+        this.timeoutMs = options.timeoutMs ?? SEND_DEADLINE_MS;
     }
 
     /** @throws GraphError on any failure. Never returns false, never fails quietly. */
@@ -222,7 +222,7 @@ export class GraphMailer {
                         'Content-Range': `bytes ${String(offset)}-${String(end)}/${String(total)}`
                     },
                     body: chunk
-                }, this.timeoutMs);
+                }, this.deadline());
             } catch (err) {
                 // The upload URL is itself a credential — anyone holding it can write to that
                 // draft — so it is masked out of the message rather than left for a log to keep.
@@ -266,19 +266,29 @@ export class GraphMailer {
         }
     }
 
+    /**
+     * Ordinary email is one authorised request, so this bounds the whole of it: token, send and the
+     * retry after a 401. The draft path for large attachments gets it afresh for every step, because
+     * how long an upload takes depends on its size. Ghost's email never takes that path.
+     */
+    private deadline(): AbortSignal {
+        return AbortSignal.timeout(this.timeoutMs);
+    }
+
     private async authorisedRequest(url: string, body: string, contentType: string): Promise<HttpReply> {
-        let response = await this.post(url, body, contentType, await this.tokens.getToken());
+        const deadline = this.deadline();
+        let response = await this.post(url, body, contentType, await this.tokens.getToken(deadline), deadline);
         if (response.status === 401) {
             // A token can be revoked mid-life. One retry with a fresh one, then give up — a loop
             // here would hammer Entra on a genuinely broken app registration.
             this.logger.warning('Missivus: Graph returned 401; refreshing the token and retrying once');
             await this.tokens.invalidate();
-            response = await this.post(url, body, contentType, await this.tokens.getToken());
+            response = await this.post(url, body, contentType, await this.tokens.getToken(deadline), deadline);
         }
         return response;
     }
 
-    private async post(url: string, body: string, contentType: string, token: string): Promise<HttpReply> {
+    private async post(url: string, body: string, contentType: string, token: string, deadline: AbortSignal): Promise<HttpReply> {
         try {
             return await request(this.fetchFn, url, {
                 method: 'POST',
@@ -287,7 +297,7 @@ export class GraphMailer {
                     'Content-Type': contentType
                 },
                 body
-            }, this.timeoutMs);
+            }, deadline);
         } catch (err) {
             // A transport failure must surface as a GraphError like every other failure, or it
             // would sail past a host's catch and skip its failure policy entirely.

@@ -9,7 +9,7 @@ import type {FetchLike, TokenCache} from './contracts.ts';
 import type {Credentials} from './credentials.ts';
 import {normaliseEndpoint} from './endpoint.ts';
 import {GraphError} from './errors.ts';
-import {errorText, request, REQUEST_TIMEOUT_MS} from './http.ts';
+import {errorText, request, SEND_DEADLINE_MS} from './http.ts';
 import type {HttpReply} from './http.ts';
 import type {Redactor} from './redactor.ts';
 
@@ -34,7 +34,6 @@ export class TokenProvider {
     private readonly redactor: Redactor;
     private readonly loginBaseUrl: string;
     private readonly now: () => number;
-    private readonly timeoutMs: number;
 
     constructor(
         credentials: Credentials,
@@ -42,8 +41,7 @@ export class TokenProvider {
         cache: TokenCache,
         redactor: Redactor,
         loginBaseUrl = 'https://login.microsoftonline.com',
-        now: () => number = () => Date.now(),
-        timeoutMs = REQUEST_TIMEOUT_MS
+        now: () => number = () => Date.now()
     ) {
         this.credentials = credentials;
         this.fetchFn = fetchFn;
@@ -52,10 +50,10 @@ export class TokenProvider {
         // A client secret goes to this host. It is refused unless it is a bare https origin.
         this.loginBaseUrl = normaliseEndpoint(loginBaseUrl, 'login_base_url');
         this.now = now;
-        this.timeoutMs = timeoutMs;
     }
 
-    async getToken(): Promise<string> {
+    /** @param deadline What is left of the email's time; a fresh one when called on its own. */
+    async getToken(deadline = AbortSignal.timeout(SEND_DEADLINE_MS)): Promise<string> {
         this.credentials.validate();
 
         const key = this.cacheKey();
@@ -88,7 +86,7 @@ export class TokenProvider {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                 body: parameters.toString()
-            }, this.timeoutMs);
+            }, deadline);
         } catch (err) {
             throw new GraphError(
                 `Missivus: could not reach the Microsoft token endpoint: ${this.redactor.redact(errorText(err))}`
