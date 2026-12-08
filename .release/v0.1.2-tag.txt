@@ -1,0 +1,34 @@
+Missivus for Ghost v0.1.2
+
+Security:
+- Microsoft's error details no longer reach visitors or staff. Ghost repeats a mail error to whoever
+  triggered the email, and Missivus gave it Microsoft's whole answer, including the tenant ID and
+  trace IDs. No secret was exposed. Ghost now gets a generic message and a short reference. The detail
+  is in the Missivus log under that reference, and no longer in Ghost's log.
+- Redirects are never followed. A redirect from the token endpoint would have repeated the client
+  secret to another host.
+- Error texts are redacted before they are shortened. Private keys and Basic, Digest and Negotiate
+  Authorization headers are now redacted too.
+
+Before you upgrade:
+- Node 22, 24 or 26 is required. Missivus refuses to start on Node 21 or older and on odd-numbered
+  releases.
+
+Fixed:
+- The installed missivus-ghost command starts. Before, it exited at once without a message, and only
+  "node .../dist/cli.js" worked.
+- The AADSTS code in Microsoft's error_uri is readable again.
+- Network failures name their cause.
+
+Added:
+- missivus-ghost --test-email <address> sends one test email and shows Microsoft's full answer, with
+  secrets redacted.
+
+Changed:
+- Every request to Microsoft stops after 30 seconds and is reported like any other failure.
+- The repository moved to github.com/Missivus/missivus-ghost; the old address redirects.
+- Lint, unit tests on Node 22, 24 and 26, npm audit and a negative gate against the official Ghost
+  image run in CI. The release workflow uses GitHub's own gh CLI.
+
+Tested with Ghost 6.81.2 (official Docker image). Newsletters are not covered: Ghost sends them
+through Mailgun.

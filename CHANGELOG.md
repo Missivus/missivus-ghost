@@ -9,10 +9,44 @@ All notable changes to Missivus for Ghost. The format follows
 
 ## [0.1.2] — 2026-12-08
 
+### Security
+
+- **Microsoft's error details no longer reach visitors or staff.** Ghost repeats a mail error to
+  whoever triggered the email, and Missivus gave it Microsoft's whole answer. An anonymous visitor
+  asking for a sign-in link received the tenant ID and Microsoft's trace IDs in the response; staff
+  saw them when an invite failed. No secret was exposed. Ghost is now told "The email could not be
+  sent" and a short reference. The full detail is in the Missivus log under that reference, **and no
+  longer in Ghost's log**.
+- Redirects are never followed. A redirect from the token endpoint would have repeated the client
+  secret to another host.
+- Error texts are redacted before they are shortened. In the old order, part of a secret lying across
+  the cut could have survived. Private keys and `Authorization: Basic`, `Digest` and `Negotiate`
+  values are now redacted too.
+
+### Added
+
+- `missivus-ghost --test-email <address>` sends one test email and shows Microsoft's full answer, with
+  secrets redacted. It never uses the fallback.
+- `GraphError.toPublic()` and `GraphError.reference` for other users of the transport.
+
 ### Changed
 
+- **Node 22, 24 or 26 is required.** Node 20 reached its end of life in April 2026. Missivus refuses to
+  start on Node 21 or older and on odd-numbered releases. It warns, and keeps running, on an outdated
+  patch, on a line whose support has ended since, and on a newer LTS line.
+- Every request to Microsoft stops after 30 seconds and is reported like any other failure. Before,
+  a server that never answered could hold an email for minutes.
+- Tested with Ghost 6.81.2.
 - The repository moved to the Missivus GitHub organisation; links updated (the old address redirects). Both packages' `repository` fields now point there.
-- ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the third-party softprops/action-gh-release (supply-chain hardening). No change to the plugin.
+- ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the third-party softprops/action-gh-release (supply-chain hardening).
+- ci: lint, unit tests on Node 22, 24 and 26, `npm audit` and a negative gate against the official Ghost image run on every push, in Docker images pinned by digest.
+
+### Fixed
+
+- **The installed `missivus-ghost` command starts.** npm installs it as a symlink, and it then exited
+  at once without a message. Only `node …/dist/cli.js` worked.
+- The AADSTS code in Microsoft's `error_uri` is no longer masked, so administrators can look it up.
+- Network failures name their cause, such as `ENOTFOUND`, instead of only "fetch failed".
 
 ## [0.1.1] — 2026-08-19
 

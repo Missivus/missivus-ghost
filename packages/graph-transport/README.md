@@ -5,7 +5,7 @@ no user login. Free, GPLv3.**
 
 The reusable JavaScript/TypeScript member of the [Missivus](https://missivus.com) family — the
 same transport design as the PHP class the Matomo, WordPress and Nextcloud plugins vendor, ported
-to run on **Node ≥ 20 and Cloudflare Workers** (WinterCG APIs only: `fetch`, WebCrypto). Zero
+to run on **Node 22, 24 and 26 and Cloudflare Workers** (WinterCG APIs only: `fetch`, WebCrypto). Zero
 runtime dependencies. TypeScript strict, declarations shipped.
 
 ```js
@@ -53,6 +53,12 @@ const transporter = nodemailer.createTransport(createNodemailerTransport({
 
 The adapter implements Nodemailer's transport contract structurally — this package does not
 depend on nodemailer.
+
+**Do not show a `GraphError` to your users.** Its message is redacted, but it still names the tenant
+and quotes Microsoft. Log it, and pass on `error.toPublic('the name of your log')` instead: a generic
+sentence with a `reference` that you write next to the logged detail.
+
+Each request stops after 30 seconds (`timeoutMs`), and redirects are never followed.
 
 Certificate files (as produced by the install guide, key + certificate in one PEM, optionally
 encrypted) load through the Node-only helper:

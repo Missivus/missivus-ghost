@@ -289,7 +289,8 @@ ID. The group from Step 2 is reused; you never create a second one.
 
 Ghost has no way to load a custom mail transport ([PLAN.md](../PLAN.md) §3 records the evidence),
 so Missivus runs as a tiny local SMTP service that Ghost's own supported SMTP configuration points
-at. It needs Node 20 or newer.
+at. It needs a current Node 22, 24 or 26, and refuses to start on Node 21 or older and on
+odd-numbered releases.
 
 **On the Ghost host (ghost-cli / systemd installs):**
 
@@ -402,15 +403,25 @@ never sees Ghost's config file.
 
 ## Part 8 — Test it
 
-Ghost 6 removed the old "send test email" endpoint, so use the real thing. From your site's login
+First ask Missivus itself. This uses the same settings as the shim, sends one email, and shows
+Microsoft's full answer if it fails:
+
+```bash
+sudo -u ghost missivus-ghost --ghost-config /var/www/ghost/config.production.json --test-email you@example.com
+docker compose exec missivus missivus-ghost --test-email you@example.com      # with Docker
+```
+
+Then test the whole chain. Ghost 6 removed the old "send test email" endpoint, so use the real thing. From your site's login
 page, use **Forgot password?** — that sends a genuine password-reset email through the entire
 chain. Or subscribe to your own site with your email address (a member magic link).
 
 - **Success** — the email arrives within a minute, from your company name. Microsoft accepting
   the message is not quite the same as delivering it, so do check it actually arrives.
 - **Failure** — Ghost's log (`ghost log`, or `docker logs <container>`) shows
-  `Failed to send email. Reason: Message failed: 554 5.0.0 Missivus: …` with the exact Microsoft
-  error, and the shim's own log carries the same line. See the table below.
+  `Failed to send email. Reason: Message failed: 554 5.0.0 The email could not be sent. …
+  (reference: 1a2b3c4d)`. Search the Missivus log (`journalctl -u missivus-ghost`, or
+  `docker compose logs missivus`) for that reference to see Microsoft's exact error, then see the
+  table below.
 
 ---
 
@@ -431,9 +442,9 @@ chain. Or subscribe to your own site with your email address (a member magic lin
 | `Missivus is not configured: missing …` | The shim started without its settings | The message names the missing part; set it and restart the shim |
 | Emails arrive from the old route, no error | Ghost's `mail.transport` still points at your previous SMTP | Point `mail.options.host`/`port` at the shim and restart Ghost |
 
-The shim writes every failure to its stderr as `[missivus] ERROR …` and answers Ghost with the
-same text, so the Microsoft error appears in **both** logs. Secrets are redacted before anything
-is logged anywhere.
+The shim writes every failure to its stderr as `[missivus] ERROR … (reference 1a2b3c4d): …`. Ghost
+gets the reference and nothing else, because it repeats mail errors to visitors and staff. Secrets
+are redacted before anything is logged anywhere.
 
 If Entra rejects the certificate assertion with a signature error and you have checked everything
 above, set `MISSIVUS_CERTIFICATE_ALGORITHM=RS256` in the shim's environment. Missivus signs with

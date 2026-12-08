@@ -35,9 +35,12 @@ Ghost's `config.production.json` carries everything — one source of truth for 
 }
 ```
 
+Runs on a current Node 22, 24 or 26. Tested with Ghost 6.81.2.
+
 - **Nothing fails silently.** A Graph failure is logged by the shim at error level and answered
-  to Ghost as `554 Missivus: <redacted Microsoft error>` — so the AADSTS/Graph error text lands
-  in Ghost's own log too. Optional fallback to an SMTP server you configure, **off by default**.
+  to Ghost as a 554. Ghost repeats that answer to whoever triggered the email, so it holds only a
+  generic sentence and a reference; the AADSTS/Graph detail is in the Missivus log under that
+  reference. `missivus-ghost --test-email you@example.com` shows it directly. Optional fallback to an SMTP server you configure, **off by default**.
 - **Forced From** to the shared mailbox; a differing Ghost `mail.from` is kept as Reply-To with
   a warning. Set `mail.from` to the shared mailbox and the warning stays quiet.
 - **Secrets never logged** — the transport's redaction pass runs over everything, and Ghost's

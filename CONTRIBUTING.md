@@ -10,6 +10,9 @@ Pull requests are welcome. A few ground rules:
   consistent with the PHP siblings ([missivus-matomo](https://github.com/Solvetus/missivus-matomo)
   and its ports) unless there is a platform reason not to.
 - Run `npm install` once, then `npm run build`, `npm test` and `npm run lint` before opening a PR.
+  `tests/check.sh` runs what CI runs, in Docker.
+- Redaction behaviour is pinned by `tests/fixtures/redaction-vectors.json`, derived from
+  missivus-matomo. Change the vectors together with the PHP siblings.
 - Security reports go to `security@missivus.com`, not the issue tracker.
 
 No CLA, no DCO — the GPLv3 covers it.

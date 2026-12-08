@@ -56,16 +56,28 @@ at the shared mailbox and the warning goes quiet.
 
 ### What happens when Microsoft rejects a send?
 
-Nothing is swallowed, ever. The shim logs the redacted Microsoft error at error level and answers
-Ghost with `554 5.0.0 Missivus: <the same error>`, which Ghost wraps into its own log as
-`Failed to send email. Reason: …` and shows in the admin UI where it has one. If you explicitly
+Nothing is swallowed, ever. The shim logs the redacted Microsoft error at error level, under a short
+reference, and tells Ghost only that the email could not be sent and that reference. Ghost writes
+this to its own log as `Failed to send email. Reason: …` and shows it in the admin UI where it has
+one. Search the Missivus log for the reference to see what Microsoft said. If you explicitly
 configure the SMTP fallback (off by default), the message is relayed there — and the Graph
 failure is still logged first.
+
+### Why does Ghost's log no longer show Microsoft's error?
+
+Because Ghost repeats it. Until 0.1.2 an anonymous visitor asking for a sign-in link could receive
+Microsoft's whole answer, tenant ID included. To see it yourself, run
+`missivus-ghost --test-email you@example.com` or look in the Missivus log.
+
+### Which Node.js do I need?
+
+A current Node 22, 24 or 26. Node 21 and older and odd-numbered releases are refused at start. An old
+patch, a line whose support has ended since, or a newer LTS line only gives a warning.
 
 ### Can I use the transport outside Ghost?
 
 Yes — that is the point of the split. `@missivus/graph-transport` is a dependency-free JS/TS
-library that runs on Node ≥ 20 and Cloudflare Workers, with a Nodemailer adapter
+library that runs on Node 22, 24 and 26 and Cloudflare Workers, with a Nodemailer adapter
 (`@missivus/graph-transport/nodemailer`) for any Node app that already uses Nodemailer.
 
 ### What happens to attachments over 3 MB?

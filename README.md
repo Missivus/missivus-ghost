@@ -25,7 +25,7 @@ mailbox. No user signs in, nothing is clicked, and nothing breaks when someone l
 Two packages in this monorepo:
 
 - **[`@missivus/graph-transport`](packages/graph-transport/)** — the reusable, dependency-free
-  JS/TS Graph mail transport. Runs on Node ≥ 20 **and Cloudflare Workers** (WinterCG APIs only:
+  JS/TS Graph mail transport. Runs on Node 22, 24 and 26 **and Cloudflare Workers** (WinterCG APIs only:
   `fetch`, WebCrypto). Client secret or certificate credentials, token cache with a safety
   margin, full send fidelity, large attachments via upload sessions, a strict redaction pass on
   everything it logs, and a Nodemailer adapter. This is the "Missivus for Workers & Node" the
@@ -56,15 +56,18 @@ Two packages in this monorepo:
 - Forces From to the shared mailbox (application-only sending cannot do otherwise); a differing
   requested sender is kept as Reply-To and logged
 - **Nothing fails silently.** A Graph failure is logged at error level by the shim *and* answered
-  to Ghost as an SMTP 554 carrying the Microsoft error text, so it lands in Ghost's own log too.
-  Optional fallback to an SMTP server you configure, **off by default**
+  to Ghost as an SMTP 554.
+- **Microsoft's answer stays with you.** Ghost repeats a mail error to whoever triggered the email,
+  so it is told a generic sentence and a reference. The detail is in the Missivus log under that
+  reference, and `missivus-ghost --test-email you@example.com` shows it directly
+- Optional fallback to an SMTP server you configure, **off by default**
 - Configuration rides Ghost's own `config.*.json` `mail.options` — and therefore Ghost's Docker
   `mail__options__*` env vars; secrets are redacted from everything the shim writes anywhere
 
 ## What you need
 
-- A self-hosted Ghost 6 (any install: Docker, ghost-cli, source) and somewhere to run one small
-  Node ≥ 20 process next to it
+- A self-hosted Ghost 6 (tested on 6.81.2, the official Docker image) and somewhere to run one small
+  process next to it, on a current Node 22, 24 or 26
 - A Microsoft 365 tenant and an account that can create app registrations and grant admin consent
 - Thirty minutes for the Entra and Exchange setup — [docs/INSTALL.md](docs/INSTALL.md) spells out
   every click for someone who has never opened Entra
@@ -95,9 +98,11 @@ what is verified, and which risks are accepted with reasons. To report a vulnera
 ```bash
 npm install          # dev-only toolchain; the packages have zero runtime dependencies
 npm run build        # tsc, strict, ships .d.ts
-npm test             # node:test against a scripted Graph, 84 tests
+npm test             # node:test against a scripted Graph
 npm run lint         # eslint, typescript-eslint strict-type-checked
-./smoke/ghost/run.sh # real smoke: official ghost Docker image + the shim, loud AADSTS failure
+tests/check.sh unit 22   # the same in Docker, as CI runs it (22, 24 or 26), plus the installed command
+tests/check.sh static    # lint and npm audit
+tests/check.sh gate      # official Ghost image + the shim: no Microsoft detail may reach anyone
 ```
 
 The transport core uses WinterCG APIs only — `smoke/workers/` holds the `wrangler dev`

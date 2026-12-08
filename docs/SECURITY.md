@@ -1,6 +1,6 @@
 # Security review — Missivus for Ghost
 
-Standing review, last updated **2026-08-18** (v0.1.0). Scope: both packages in this repository and
+Standing review, last updated **2026-12-08** (v0.1.2). Scope: both packages in this repository and
 their configuration surface. The transport is a TypeScript port of the family's PHP class; the
 upstream review, [missivus-matomo `docs/SECURITY.md`](https://github.com/Solvetus/missivus-matomo/blob/main/docs/SECURITY.md),
 applies in design terms — its findings 1–3a (endpoint vetting, token cache margin, layered
@@ -21,6 +21,10 @@ is out.
 | 7 | No TLS between Ghost and the shim | Accepted, documented |
 | 8 | Unauthenticated local SMTP endpoint can send as the shared mailbox | Accepted, documented |
 | 9 | Token residency in shim process memory | Accepted |
+| 10 | Microsoft's error reached visitors and staff through Ghost | Fixed in 0.1.2, gated in CI |
+| 11 | Redirects were followed with the client secret in the body | Fixed in 0.1.2 |
+| 12 | Error bodies were cut before they were redacted; private keys and Basic headers had no pattern | Fixed in 0.1.2 |
+| 13 | Requests to Microsoft had no timeout | Fixed in 0.1.2 |
 
 ## Enforced and verified
 
@@ -35,8 +39,8 @@ nor the SMTP reply.
 shorter-lived than the margin is used but never cached. After a 401 the cache entry is dropped and
 the send retried exactly once. The cache key holds no secret.
 
-**3 — Redaction.** Every string that can leave the process — shim log lines, the SMTP 554 reply
-Ghost stores in its own log, transport errors — passes the `Redactor`: known literals (the client
+**3 — Redaction.** Every string that can leave the process — shim log lines, the `--test-email`
+result, transport errors — passes the `Redactor`: known literals (the client
 secret, certificate passphrase, fallback SMTP password) plus shape matching for bearer tokens,
 JWTs, `uploadUrl`, URL userinfo/fragments and secret-named parameters. The pass fails closed. The
 `GraphError.redactedWith()` rebuild deliberately does not chain the original error as `cause`, so
@@ -45,6 +49,27 @@ printing an error chain cannot print what was removed.
 **4 — Ghost's SMTP credentials are never read.** If Ghost is configured with SMTP `auth`, the
 shim answers the AUTH exchange positively without decoding the credential lines: they are not
 parsed, not compared, not logged. There is nothing to leak.
+
+**10 — Error disclosure.** Ghost copies the SMTP reply into its API errors. Up to 0.1.1 that reply was
+Microsoft's whole answer, so an anonymous visitor asking for a sign-in link received the tenant ID and
+Microsoft's trace IDs in the response, and staff saw them when an invite failed. No secret was exposed.
+The reply is now always `The email could not be sent. An administrator can find the details in the
+Missivus log (reference: …).` The detail is logged under that reference. `--test-email` is the one
+place it is shown, to somebody who can already read the configuration. `tests/gate/` proves this
+against the official Ghost image and Microsoft's real login endpoint, on every push. Ghost decides
+what people see: Portal, the password-reset page and the staff sign-in code show Ghost's own text,
+without the reference.
+
+**11 — Redirects.** A 307 repeats the request body, and the token request's body is the client
+secret. No redirect is followed any more; a redirect is a failure like any other.
+
+**12 — Redaction order and patterns.** Error bodies are redacted, then shortened. The rules are pinned
+by `tests/fixtures/redaction-vectors.json`, derived from missivus-matomo v0.1.7, plus patterns for
+private keys and `Authorization: Basic`, `Digest` and `Negotiate`. AADSTS codes stay readable.
+
+**13 — Timeouts.** Every token, Graph and upload request is aborted after 30 seconds, reading the
+answer included, and fails like any other error. The limit is per request. A send is usually one or
+two requests, so in the worst case it can still outlast the 45 seconds Ghost waits.
 
 ## Accepted risks, with reasons
 
@@ -72,7 +97,7 @@ environment. Not worth a mitigation's complexity.
 Nothing in Ghost is patched or monkey-patched; the shim sits behind Ghost's own supported SMTP
 transport, so the integration adds no code to Ghost's process and no parsing surface to Ghost.
 Failure degrades loudly: if the shim is down, Ghost logs a connection error; if Graph refuses, the
-Microsoft error text lands in both logs; nothing is ever silently dropped (the optional fallback
+failure lands in both logs, with Microsoft's text only in ours; nothing is ever silently dropped (the optional fallback
 is off by default and logs the Graph failure before relaying).
 
 ## Not in scope
