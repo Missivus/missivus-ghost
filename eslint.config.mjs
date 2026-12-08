@@ -18,6 +18,14 @@ export default tseslint.config(
         ...tseslint.configs.disableTypeChecked
     },
     {
+        files: ['smoke/workers/*.js'],
+        languageOptions: {globals: {Response: 'readonly'}}
+    },
+    {
+        files: ['tests/**/*.mjs'],
+        languageOptions: {globals: {console: 'readonly', fetch: 'readonly', process: 'readonly', setTimeout: 'readonly', Buffer: 'readonly', URL: 'readonly'}}
+    },
+    {
         // node:test's test() returns a promise the runner itself awaits.
         files: ['**/*.test.ts', '**/test-support/**'],
         rules: {
