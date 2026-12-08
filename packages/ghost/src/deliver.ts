@@ -2,8 +2,8 @@
  * Missivus for Ghost — send Ghost transactional email through the Microsoft Graph API.
  *
  * The seam between the SMTP listener and the Graph transport. Failure policy per the family
- * rules: every Graph failure is logged at error level AND surfaced to Ghost through the SMTP
- * reply — nothing is ever swallowed. The optional fallback (default OFF) relays the unmodified
+ * rules: every Graph failure is logged at error level, in full and redacted, under a reference, and
+ * Ghost is told that the email failed and the same reference — nothing is ever swallowed. The optional fallback (default OFF) relays the unmodified
  * message to an operator-configured SMTP server after the failure is logged.
  *
  * @link    https://github.com/Missivus/missivus-ghost
@@ -15,7 +15,8 @@ import {loadCertificate} from '@missivus/graph-transport/node';
 import type {ShimConfig} from './config.ts';
 import {configurationProblem} from './config.ts';
 import type {DeliverFn, SmtpEnvelope} from './smtp-server.ts';
-import {relayOverSmtp} from './smtp-client.ts';
+import {errorMessage, LOG_NAME} from './smtp-server.ts';
+import {authPlain, relayOverSmtp} from './smtp-client.ts';
 
 export interface DeliverDependencies {
     /** Injectable for tests. */
@@ -24,7 +25,14 @@ export interface DeliverDependencies {
 }
 
 export function buildRedactor(config: ShimConfig): Redactor {
-    return new Redactor([config.clientSecret, config.certificatePassphrase, config.fallback.pass]);
+    const {user, pass} = config.fallback;
+    return new Redactor([
+        config.clientSecret,
+        config.certificatePassphrase,
+        pass,
+        // The AUTH PLAIN form of the fallback password, which a server may quote back.
+        pass === '' ? '' : authPlain(user, pass)
+    ]);
 }
 
 export function buildMailer(config: ShimConfig, logger: Logger, deps: DeliverDependencies = {}): GraphMailer {
@@ -65,29 +73,30 @@ export function buildDeliver(config: ShimConfig, logger: Logger, deps: DeliverDe
     const relay = deps.relay ?? relayOverSmtp;
 
     return async (envelope: SmtpEnvelope, mime: Uint8Array): Promise<void> => {
-        if (mailer === null) {
-            logger.error(problem);
-            throw new GraphError(problem);
-        }
-        const prepared = addMissingBccHeader(mime, envelope);
         try {
-            await mailer.sendMime(prepared);
+            if (mailer === null) {
+                throw new GraphError(problem);
+            }
+            await mailer.sendMime(addMissingBccHeader(mime, envelope));
         } catch (err) {
-            const graphError = err instanceof GraphError ? err.redactedWith(redactor) : new GraphError(redactor.redact(String(err instanceof Error ? err.message : err)));
-            // Logged at error level either way — the family's hard rule is that nothing is swallowed.
-            logger.error(`Missivus: sending over Microsoft Graph failed: ${redactor.redact(graphError.message)}`);
+            // Ghost repeats whatever it is told to the person who triggered the email, an anonymous
+            // visitor included. So it is told a reference, and the detail goes to our own log.
+            const failure = new GraphError('').toPublic(LOG_NAME);
+            const log = (text: string, cause: unknown): void => {
+                logger.error(redactor.redact(`Missivus: ${text} (reference ${failure.reference}): ${errorMessage(cause)}`));
+            };
+            log('sending over Microsoft Graph failed', err);
 
-            if (config.fallback.host === '') {
-                throw graphError;
+            // A fallback is for a Graph that fails, not for a shim nobody has configured yet.
+            if (mailer === null || config.fallback.host === '') {
+                throw failure;
             }
             logger.error(`Missivus: falling back to the configured SMTP transport at ${config.fallback.host}`);
             try {
                 await relay(config.fallback, envelope, mime);
             } catch (relayErr) {
-                const text = relayErr instanceof Error ? relayErr.message : String(relayErr);
-                throw new GraphError(
-                    `${redactor.redact(graphError.message)} — and the SMTP fallback also failed: ${redactor.redact(text)}`
-                );
+                log('the SMTP fallback also failed', relayErr);
+                throw failure;
             }
         }
     };

@@ -25,20 +25,50 @@ test('a delivery goes to Graph as base64 MIME with the From forced', async () =>
     assert.ok(logger.warnings.some(w => w.includes('forcing From')));
 });
 
-test('with the fallback off a Graph failure is logged and rethrown with the Microsoft error', async () => {
+const PUBLIC = /^The email could not be sent\. An administrator can find the details in the Missivus log \(reference: ([0-9a-f]{8})\)\.$/;
+/** An Entra rejection that also echoes the submitted secret straight back. */
+const ENTRA_ERROR = `{"error":"invalid_client","error_description":"AADSTS7000215: Invalid client secret ${SECRET} for app client-id in tenant tenant-id. Trace ID: trace-0001"}`;
+
+/** The reference of a rejection that says nothing else. */
+async function publicReference(sending: Promise<void>): Promise<string> {
+    let reference = '';
+    await assert.rejects(sending, (err: unknown) => {
+        assert.ok(err instanceof GraphError);
+        reference = PUBLIC.exec(err.message)?.[1] ?? '';
+        assert.notEqual(reference, '', err.message);
+        assert.equal(err.reference, reference);
+        assert.equal(err.responseBody, '');
+        assert.equal(err.cause, undefined);
+        return true;
+    });
+    return reference;
+}
+
+test('a Graph failure tells Ghost nothing but a reference, and the log has the detail under it', async () => {
     const fake = new FakeFetch();
-    fake.queueRaw(400, `{"error":"invalid_request","error_description":"AADSTS90002: Tenant 'tenant-id' not found. Secret was ${SECRET}"}`);
+    fake.queueRaw(401, ENTRA_ERROR);
+    fake.queueRaw(401, ENTRA_ERROR);
     const logger = new RecordingLogger();
     const deliver = buildDeliver(testConfig(), logger, {fetch: fake.fetch});
 
-    await assert.rejects(deliver(envelope, Buffer.from(MIME)), (err: unknown) => {
-        assert.ok(err instanceof GraphError);
-        assert.ok(err.message.includes('AADSTS90002'), 'the Microsoft error must survive to the SMTP reply');
-        assert.ok(!err.message.includes(SECRET));
-        return true;
-    });
-    assert.ok(logger.errors.some(e => e.includes('sending over Microsoft Graph failed')));
-    assert.ok(!logger.everything().includes(SECRET));
+    const reference = await publicReference(deliver(envelope, Buffer.from(MIME)));
+    assert.equal(logger.errors.length, 1);
+    const line = logger.errors[0] ?? '';
+    assert.ok(line.includes(`(reference ${reference})`));
+    assert.ok(line.includes('AADSTS7000215'));
+    assert.ok(line.includes('trace-0001'));
+    assert.ok(!line.includes(SECRET));
+
+    assert.notEqual(await publicReference(deliver(envelope, Buffer.from(MIME))), reference);
+});
+
+test('an error that is not a GraphError is made public the same way', async () => {
+    const logger = new RecordingLogger();
+    const deliver = buildDeliver(testConfig(), logger, {fetch: new FakeFetch().fetch});
+    const broken = {from: '', to: null} as unknown as SmtpEnvelope;
+    const reference = await publicReference(deliver(broken, Buffer.from(MIME)));
+    assert.ok(logger.errors[0]?.includes(`(reference ${reference})`));
+    assert.match(logger.errors[0] ?? '', /null/);
 });
 
 test('with the fallback on the message is relayed and the Graph failure still logged at error level', async () => {
@@ -66,30 +96,32 @@ test('with the fallback on the message is relayed and the Graph failure still lo
     assert.ok(logger.errors.some(e => e.includes('falling back')));
 });
 
-test('a failing fallback combines both errors, redacted', async () => {
+test('a failing fallback is logged under the same reference and never reaches Ghost', async () => {
     const fake = new FakeFetch();
     fake.queueRaw(400, '{"error_description":"AADSTS90002"}');
     const logger = new RecordingLogger();
+    const blob = Buffer.from('\u0000u\u0000fallback-password-value').toString('base64');
     const deliver = buildDeliver(
         testConfig({fallback: {host: 'smtp.fallback.test', port: 587, secure: false, user: 'u', pass: 'fallback-password-value'}}),
         logger,
-        {fetch: fake.fetch, relay: () => Promise.reject(new Error('connect refused with pass fallback-password-value'))}
+        {fetch: fake.fetch, relay: () => Promise.reject(new Error(`535 refused fallback-password-value ${blob}`))}
     );
 
-    await assert.rejects(deliver(envelope, Buffer.from(MIME)), (err: unknown) => {
-        assert.ok(err instanceof Error);
-        assert.ok(err.message.includes('AADSTS90002'));
-        assert.ok(err.message.includes('SMTP fallback also failed'));
-        assert.ok(!err.message.includes('fallback-password-value'));
-        return true;
-    });
+    const reference = await publicReference(deliver(envelope, Buffer.from(MIME)));
+    const lines = logger.errors.filter(e => e.includes(`(reference ${reference})`));
+    assert.ok(lines.some(e => e.includes('AADSTS90002')));
+    assert.ok(lines.some(e => e.includes('SMTP fallback also failed') && e.includes('535 refused')));
+    assert.ok(!logger.everything().includes('fallback-password-value'));
+    assert.ok(!logger.everything().includes(blob));
 });
 
-test('an unconfigured shim refuses every message loudly, naming the missing parts', async () => {
+test('an unconfigured shim refuses every message and names the missing parts in the log only', async () => {
     const logger = new RecordingLogger();
     const deliver = buildDeliver(testConfig({tenantId: '', clientSecret: ''}), logger);
-    await assert.rejects(deliver(envelope, Buffer.from(MIME)), /missing tenant ID, client secret or certificate path/);
+    const reference = await publicReference(deliver(envelope, Buffer.from(MIME)));
     assert.equal(logger.errors.length, 1);
+    assert.match(logger.errors[0] ?? '', /missing tenant ID, client secret or certificate path/);
+    assert.ok(logger.errors[0]?.includes(reference));
 });
 
 test('envelope recipients missing from the headers are added as Bcc', () => {

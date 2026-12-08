@@ -6,13 +6,15 @@
  * Nodemailer's SMTP transport; we hand the raw MIME message to a deliver callback (the Graph
  * transport).
  *
- * Failure policy: a deliver() rejection becomes a 554 reply whose text is the (already redacted)
- * error message, so the Microsoft error lands verbatim in Ghost's own log — loud, never silent.
+ * Failure policy: a deliver() rejection becomes a 554 reply, so Ghost always knows. Ghost repeats
+ * that reply to whoever triggered the email, so it only ever carries a public error: a generic
+ * sentence and a reference. The detail is in the Missivus log under that reference.
  *
  * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import net from 'node:net';
+import {GraphError} from '@missivus/graph-transport';
 
 export interface SmtpEnvelope {
     from: string;
@@ -28,6 +30,13 @@ export interface SmtpShimServerOptions {
     /** Name used in the banner and EHLO reply. */
     hostname?: string;
     log?: (line: string) => void;
+}
+
+/** What the public message calls the shim's own output. */
+export const LOG_NAME = 'Missivus log';
+
+export function errorMessage(err: unknown): string {
+    return err instanceof Error ? err.message : String(err);
 }
 
 const DEFAULT_MAX_MESSAGE_BYTES = 25 * 1024 * 1024;
@@ -194,9 +203,14 @@ class Session {
         }, (err: unknown) => {
             this.busy = false;
             this.resetEnvelope();
-            const message = err instanceof Error ? err.message : String(err);
-            this.write(`554 5.0.0 Missivus: ${smtpSafeLine(message)}`);
-            this.log(`delivery failed: ${message}`);
+            let failure = err;
+            if (!(failure instanceof GraphError) || failure.reference === '') {
+                // Not one that was made public, so it may say anything. Log it and say nothing.
+                const made = new GraphError('').toPublic(LOG_NAME);
+                this.log(`Missivus: delivery failed (reference ${made.reference}): ${errorMessage(err)}`);
+                failure = made;
+            }
+            this.write(`554 5.0.0 ${smtpSafeLine(errorMessage(failure))}`);
             this.drain();
         });
     }

@@ -13,6 +13,10 @@ import tls from 'node:tls';
 import type {FallbackConfig} from './config.ts';
 import type {SmtpEnvelope} from './smtp-server.ts';
 
+export function authPlain(user: string, pass: string): string {
+    return Buffer.from(`\u0000${user}\u0000${pass}`, 'utf8').toString('base64');
+}
+
 export async function relayOverSmtp(config: FallbackConfig, envelope: SmtpEnvelope, mime: Uint8Array): Promise<void> {
     const socket: net.Socket = config.secure
         ? tls.connect({host: config.host, port: config.port, servername: config.host})
@@ -24,8 +28,7 @@ export async function relayOverSmtp(config: FallbackConfig, envelope: SmtpEnvelo
         socket.write(`EHLO missivus\r\n`);
         await reader.expect([250]);
         if (config.user !== '') {
-            const blob = Buffer.from(`\u0000${config.user}\u0000${config.pass}`, 'utf8').toString('base64');
-            socket.write(`AUTH PLAIN ${blob}\r\n`);
+            socket.write(`AUTH PLAIN ${authPlain(config.user, config.pass)}\r\n`);
             await reader.expect([235]);
         }
         socket.write(`MAIL FROM:<${envelope.from}>\r\n`);

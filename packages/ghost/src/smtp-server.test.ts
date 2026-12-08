@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import net from 'node:net';
 import {test} from 'node:test';
+import {GraphError} from '@missivus/graph-transport';
 import type {SmtpEnvelope} from './smtp-server.ts';
 import {SmtpShimServer, smtpSafeLine} from './smtp-server.ts';
 
@@ -60,11 +61,15 @@ class SmtpTestClient {
 async function withServer(
     deliver: (envelope: SmtpEnvelope, mime: Uint8Array) => Promise<void>,
     run: (client: SmtpTestClient) => Promise<void>,
-    maxMessageBytes?: number
+    maxMessageBytes?: number,
+    log?: (line: string) => void
 ): Promise<void> {
     const options: ConstructorParameters<typeof SmtpShimServer>[0] = {deliver};
     if (maxMessageBytes !== undefined) {
         options.maxMessageBytes = maxMessageBytes;
+    }
+    if (log !== undefined) {
+        options.log = log;
     }
     const server = new SmtpShimServer(options);
     const bound = await server.listen(0);
@@ -106,22 +111,43 @@ test('a full session delivers the dot-unstuffed MIME with its envelope', async (
     assert.ok(delivered.mime.includes('Subject: hi'));
 });
 
-test('a deliver failure becomes a 554 carrying the error text for Ghost\'s log', async () => {
-    await withServer(
-        () => Promise.reject(new Error('Missivus: Microsoft rejected the token request (HTTP 400) — response: AADSTS90002: Tenant not found')),
-        async (client) => {
-            await client.command('EHLO ghost.local');
-            await client.command('MAIL FROM:<a@b.test>');
-            await client.command('RCPT TO:<c@d.test>');
-            await client.command('DATA');
-            client.write('Subject: x\r\n\r\nbody\r\n');
-            const reply = await client.command('.');
-            assert.match(reply, /^554 5\.0\.0 Missivus: /);
-            assert.ok(reply.includes('AADSTS90002'), 'the Microsoft error must reach the SMTP reply');
-            // The session stays usable after a failure.
-            assert.match(await client.command('NOOP'), /^250 /);
-        }
-    );
+async function refusedWith(error: unknown, log: string[]): Promise<string> {
+    let reply = '';
+    // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors -- a non-Error is one of the cases
+    await withServer(() => Promise.reject(error), async (client) => {
+        await client.command('EHLO ghost.local');
+        await client.command('MAIL FROM:<a@b.test>');
+        await client.command('RCPT TO:<c@d.test>');
+        await client.command('DATA');
+        client.write('Subject: x\r\n\r\nbody\r\n');
+        reply = await client.command('.');
+        // The session stays usable after a failure.
+        assert.match(await client.command('NOOP'), /^250 /);
+    }, undefined, line => log.push(line));
+    return reply;
+}
+
+const REFUSAL = /^554 5\.0\.0 The email could not be sent\. .*\(reference: ([0-9a-f]{8})\)\.$/;
+
+test('a public error becomes the 554 reply as it is, and is not logged a second time', async () => {
+    const log: string[] = [];
+    const error = new GraphError('AADSTS90002: Tenant not found').toPublic('Missivus log');
+    const reply = await refusedWith(error, log);
+    assert.match(reply, REFUSAL);
+    assert.ok(reply.includes(error.reference));
+    assert.deepEqual(log, []);
+});
+
+test('any other error never reaches the reply: it is logged under the reference the reply quotes', async () => {
+    for (const error of [new GraphError('AADSTS90002: Tenant not found'), new Error('AADSTS90002'), 'AADSTS90002']) {
+        const log: string[] = [];
+        const reply = await refusedWith(error, log);
+        const reference = REFUSAL.exec(reply)?.[1] ?? 'none';
+        assert.ok(!reply.includes('AADSTS'), reply);
+        assert.equal(log.length, 1);
+        assert.ok(log[0]?.includes(`(reference ${reference})`));
+        assert.ok(log[0]?.includes('AADSTS90002'));
+    }
 });
 
 test('an oversized message is refused with 552 and never delivered', async () => {
