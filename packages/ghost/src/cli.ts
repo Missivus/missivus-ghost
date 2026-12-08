@@ -8,14 +8,26 @@
  * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
+import {realpathSync} from 'node:fs';
 import process from 'node:process';
+import {fileURLToPath} from 'node:url';
 import type {Logger} from '@missivus/graph-transport';
+import {Redactor} from '@missivus/graph-transport';
 import {configurationProblem, resolveConfig} from './config.ts';
 import {buildDeliver, buildRedactor} from './deliver.ts';
-import {SmtpShimServer} from './smtp-server.ts';
+import {nodeSupport} from './node-version.ts';
+import {errorMessage, SmtpShimServer} from './smtp-server.ts';
+import {sendTestEmail} from './test-email.ts';
 
-function parseArgs(argv: string[]): {ghostConfig?: string; host?: string; port?: number} {
-    const out: {ghostConfig?: string; host?: string; port?: number} = {};
+interface Args {
+    ghostConfig?: string;
+    host?: string;
+    port?: number;
+    testEmail?: string;
+}
+
+export function parseArgs(argv: string[]): Args {
+    const out: Args = {};
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         if (arg === '--ghost-config' && argv[i + 1] !== undefined) {
@@ -24,13 +36,17 @@ function parseArgs(argv: string[]): {ghostConfig?: string; host?: string; port?:
             out.host = argv[++i] ?? '';
         } else if (arg === '--port' && argv[i + 1] !== undefined) {
             out.port = parseInt(argv[++i] ?? '', 10);
+        } else if (arg === '--test-email') {
+            // Without an address it is still a test, and fails as one: never start the daemon instead.
+            out.testEmail = argv[++i] ?? '';
         } else if (arg === '--help' || arg === '-h') {
             process.stdout.write(
                 'missivus-ghost — SMTP-to-Graph shim for Ghost transactional email\n\n'
                 + 'Options:\n'
                 + '  --ghost-config <path>  read mail.options from a Ghost config.*.json\n'
                 + '  --host <address>       listen address (default 127.0.0.1, env MISSIVUS_LISTEN_HOST)\n'
-                + '  --port <port>          listen port (default 2525, env MISSIVUS_LISTEN_PORT)\n\n'
+                + '  --port <port>          listen port (default 2525, env MISSIVUS_LISTEN_PORT)\n'
+                + '  --test-email <address> send one test email, show Microsoft\'s full answer, and exit\n\n'
                 + 'Configuration: MISSIVUS_* env vars win over Ghost-style mail__options__* env vars,\n'
                 + 'which win over the config file. See the README for the full key list.\n'
             );
@@ -41,6 +57,15 @@ function parseArgs(argv: string[]): {ghostConfig?: string; host?: string; port?:
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
+    const support = nodeSupport(process.versions.node);
+    if (support.action === 'refuse') {
+        process.stderr.write(`[missivus] FATAL ${support.message}\n`);
+        process.exit(1);
+    }
+    if (support.action === 'warn') {
+        process.stderr.write(`[missivus] WARN ${support.message}\n`);
+    }
+
     const args = parseArgs(argv);
     const config = resolveConfig(process.env, args.ghostConfig);
     if (args.host !== undefined) {
@@ -56,6 +81,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
         warning: m => process.stderr.write(`[missivus] WARN ${redactor.redact(m)}\n`),
         info: m => process.stdout.write(`[missivus] ${redactor.redact(m)}\n`)
     };
+
+    if (args.testEmail !== undefined) {
+        const result = await sendTestEmail(config, args.testEmail, logger);
+        process.stdout.write(`${result.success ? '' : 'Test email failed. '}${result.message}\n`);
+        process.exitCode = result.success ? 0 : 1;
+        return;
+    }
 
     const problem = configurationProblem(config);
     if (problem !== '') {
@@ -82,11 +114,18 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     process.on('SIGINT', shutdown);
 }
 
-const invokedDirectly = process.argv[1] !== undefined
-    && import.meta.url.endsWith(process.argv[1].split('/').pop() ?? '');
-if (invokedDirectly) {
+/** npm installs the command as a symlink, so compare the real file, not the name it was called by. */
+function invokedDirectly(): boolean {
+    try {
+        return realpathSync(process.argv[1] ?? '') === fileURLToPath(import.meta.url);
+    } catch {
+        // Imported as a library, from a process whose first argument is not a file.
+        return false;
+    }
+}
+if (invokedDirectly()) {
     main().catch((err: unknown) => {
-        process.stderr.write(`[missivus] FATAL ${err instanceof Error ? err.message : String(err)}\n`);
+        process.stderr.write(`[missivus] FATAL ${new Redactor().redact(errorMessage(err))}\n`);
         process.exit(1);
     });
 }
