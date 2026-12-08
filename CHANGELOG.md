@@ -7,8 +7,11 @@ All notable changes to Missivus for Ghost. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-08
+
 ### Changed
 
+- The repository moved to the Missivus GitHub organisation; links updated (the old address redirects). Both packages' `repository` fields now point there.
 - ci: the release workflow now creates the Release with GitHub's own gh CLI instead of the third-party softprops/action-gh-release (supply-chain hardening). No change to the plugin.
 
 ## [0.1.1] — 2026-08-19
@@ -65,3 +68,4 @@ Node ≥ 20 and Cloudflare Workers.
   Microsoft `AADSTS` error in Ghost's own log.
 
 [0.1.0]: https://github.com/Missivus/missivus-ghost/releases/tag/v0.1.0
+[0.1.2]: https://github.com/Missivus/missivus-ghost/releases/tag/v0.1.2
