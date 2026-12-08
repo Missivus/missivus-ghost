@@ -9,6 +9,8 @@ import type {FetchLike, TokenCache} from './contracts.ts';
 import type {Credentials} from './credentials.ts';
 import {normaliseEndpoint} from './endpoint.ts';
 import {GraphError} from './errors.ts';
+import {errorText, request, REQUEST_TIMEOUT_MS} from './http.ts';
+import type {HttpReply} from './http.ts';
 import type {Redactor} from './redactor.ts';
 
 /**
@@ -32,6 +34,7 @@ export class TokenProvider {
     private readonly redactor: Redactor;
     private readonly loginBaseUrl: string;
     private readonly now: () => number;
+    private readonly timeoutMs: number;
 
     constructor(
         credentials: Credentials,
@@ -39,7 +42,8 @@ export class TokenProvider {
         cache: TokenCache,
         redactor: Redactor,
         loginBaseUrl = 'https://login.microsoftonline.com',
-        now: () => number = () => Date.now()
+        now: () => number = () => Date.now(),
+        timeoutMs = REQUEST_TIMEOUT_MS
     ) {
         this.credentials = credentials;
         this.fetchFn = fetchFn;
@@ -48,6 +52,7 @@ export class TokenProvider {
         // A client secret goes to this host. It is refused unless it is a bare https origin.
         this.loginBaseUrl = normaliseEndpoint(loginBaseUrl, 'login_base_url');
         this.now = now;
+        this.timeoutMs = timeoutMs;
     }
 
     async getToken(): Promise<string> {
@@ -77,20 +82,20 @@ export class TokenProvider {
             parameters.set('client_secret', this.credentials.clientSecret);
         }
 
-        let response;
+        let response: HttpReply;
         try {
-            response = await this.fetchFn(url, {
+            response = await request(this.fetchFn, url, {
                 method: 'POST',
                 headers: {'Content-Type': 'application/x-www-form-urlencoded'},
                 body: parameters.toString()
-            });
+            }, this.timeoutMs);
         } catch (err) {
             throw new GraphError(
                 `Missivus: could not reach the Microsoft token endpoint: ${this.redactor.redact(errorText(err))}`
             );
         }
 
-        const body = await response.text();
+        const body = response.body;
         if (response.status < 200 || response.status >= 300) {
             // The Entra error body is the single most useful thing for diagnosing a broken app
             // registration, so it is kept — after redaction.
@@ -136,8 +141,4 @@ function parseJson(body: string): Record<string, unknown> {
     } catch {
         return {};
     }
-}
-
-export function errorText(err: unknown): string {
-    return err instanceof Error ? err.message : String(err);
 }

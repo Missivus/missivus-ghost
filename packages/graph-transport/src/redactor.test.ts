@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {Redactor} from './redactor.ts';
 
@@ -59,12 +60,43 @@ test('a URL fragment is blanked', () => {
     assert.ok(!out.includes('leaky-token-value'));
 });
 
-test('redactBody truncates before it redacts', () => {
-    const r = new Redactor();
-    const out = r.redactBody('x'.repeat(5000));
-    assert.ok(out.includes('(truncated)'));
-    assert.ok(out.length < 2100);
-});
+interface Repeat {
+    repeat: string;
+    times: number;
+}
+type Text = string | (string | Repeat)[];
+interface Vector {
+    name: string;
+    method: 'redact' | 'redactBody';
+    literals: string[];
+    input: Text;
+    equals?: Text;
+    contains?: string[];
+    absent?: string[];
+}
+
+const build = (text: Text): string => typeof text === 'string'
+    ? text
+    : text.map(part => typeof part === 'string' ? part : part.repeat.repeat(part.times)).join('');
+
+const fixture = JSON.parse(
+    readFileSync(new URL('../../../tests/fixtures/redaction-vectors.json', import.meta.url), 'utf8')
+) as {vectors: Vector[]; ghostOnly: Vector[]};
+
+for (const vector of [...fixture.vectors, ...fixture.ghostOnly]) {
+    test(`conformance: ${vector.name}`, () => {
+        const out = new Redactor(vector.literals)[vector.method](build(vector.input));
+        if (vector.equals !== undefined) {
+            assert.equal(out, build(vector.equals));
+        }
+        for (const text of vector.contains ?? []) {
+            assert.ok(out.includes(text), `must keep ${text}`);
+        }
+        for (const text of vector.absent ?? []) {
+            assert.ok(!out.includes(text), `must not contain ${text}`);
+        }
+    });
+}
 
 test('an Entra body echoing our own secret is redacted everywhere', () => {
     const r = new Redactor(['hunter2-correct-horse-battery']);

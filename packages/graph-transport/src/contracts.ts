@@ -14,6 +14,10 @@ export type FetchLike = (url: string, init: {
     method: string;
     headers: Record<string, string>;
     body?: string | Uint8Array;
+    /** Always 'manual': a followed redirect would repeat a credential to another host. */
+    redirect?: 'manual';
+    /** Aborts the request, and the reading of its answer, at the timeout. */
+    signal?: AbortSignal;
 }) => Promise<{status: number; text(): Promise<string>}>;
 
 /**

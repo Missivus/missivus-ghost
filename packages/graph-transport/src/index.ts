@@ -32,6 +32,7 @@ export {
     API_VERSION
 } from './graph-mailer.ts';
 export type {GraphMailerOptions} from './graph-mailer.ts';
+export {REQUEST_TIMEOUT_MS} from './http.ts';
 export {forceFrom} from './mime.ts';
 export type {ForcedFromResult} from './mime.ts';
 export {MemoryTokenCache, nullLogger} from './contracts.ts';
@@ -53,6 +54,8 @@ export interface GraphTransportOptions {
     loginBaseUrl?: string;
     /** Injectable for tests and platforms with their own fetch. Defaults to globalThis.fetch. */
     fetch?: FetchLike;
+    /** Milliseconds each request to Microsoft may take; 30 seconds by default. */
+    timeoutMs?: number;
     /** Injectable token cache; in-memory by default. */
     tokenCache?: TokenCache;
     logger?: Logger;
@@ -82,7 +85,8 @@ export function createGraphTransport(options: GraphTransportOptions): GraphMaile
         options.tokenCache ?? new MemoryTokenCache(now),
         redactor,
         options.loginBaseUrl ?? 'https://login.microsoftonline.com',
-        now
+        now,
+        options.timeoutMs
     );
 
     const mailerOptions: GraphMailerOptions = {sender: options.sender, redactor};
@@ -91,6 +95,9 @@ export function createGraphTransport(options: GraphTransportOptions): GraphMaile
     }
     if (options.graphBaseUrl !== undefined) {
         mailerOptions.graphBaseUrl = options.graphBaseUrl;
+    }
+    if (options.timeoutMs !== undefined) {
+        mailerOptions.timeoutMs = options.timeoutMs;
     }
     if (options.logger !== undefined) {
         mailerOptions.logger = options.logger;

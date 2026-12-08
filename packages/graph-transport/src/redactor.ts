@@ -62,9 +62,15 @@ export class Redactor {
             // Credentials inside a URL: https://user:password@host. Anchored on the "://" so an
             // ordinary email address, which never has a scheme in front of it, is left alone.
             out = out.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/?#\s@]+@/gi, `$1${Redactor.MASK}@`);
-            // A secret-looking parameter, in a query string or a form-encoded body alike.
+            // A secret-looking parameter, in a query string or a form-encoded body alike. The one
+            // exemption is Microsoft's own error link, …/error?code=90002: that is the number of a
+            // published AADSTS error and the first thing an administrator needs. Digits only, and
+            // only directly after "/error?" — an authorisation code anywhere else is still blanked.
             out = out.replace(
-                new RegExp(`\\b((?:${Redactor.SECRET_PARAMS})=)[^&\\s"'>]+`, 'gi'),
+                new RegExp(
+                    `\\b(?!(?<=/error\\?)code=\\d{4,10}(?![^&\\s"'>]))((?:${Redactor.SECRET_PARAMS})=)[^&\\s"'>]+`,
+                    'gi'
+                ),
                 `$1${Redactor.MASK}`
             );
             // A fragment on a URL. Nothing Missivus talks to uses one, and it is a well-worn place
@@ -72,6 +78,16 @@ export class Redactor {
             out = out.replace(/(https?:\/\/[^\s#]*)#\S+/gi, `$1#${Redactor.MASK}`);
             // Authorization: Bearer <token>
             out = out.replace(/(Bearer\s+)[A-Za-z0-9\-._~+/]+=*/gi, `$1${Redactor.MASK}`);
+            // The other Authorization schemes, as a header line or a JSON member.
+            out = out.replace(
+                /(Authorization["']?\s*[:=]\s*["']?(?:Basic|Digest|Negotiate)\s+)[^\r\n"']+/gi,
+                `$1${Redactor.MASK}`
+            );
+            // A private key, also one whose END line is missing.
+            out = out.replace(
+                /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g,
+                Redactor.MASK
+            );
             // A bare JWT anywhere at all.
             out = out.replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, Redactor.MASK);
 
@@ -82,12 +98,14 @@ export class Redactor {
         }
     }
 
-    /** Trim a Graph error body to something loggable, then redact it. */
+    /**
+     * Redact a Graph error body, then trim it to something loggable.
+     *
+     * In that order. Trimming first can cut a secret in two, and the half that is left matches
+     * neither the literal nor the pattern that would have caught the whole.
+     */
     redactBody(body: string, maxLength = 2000): string {
-        let out = body;
-        if (out.length > maxLength) {
-            out = `${out.slice(0, maxLength)}… (truncated)`;
-        }
-        return this.redact(out);
+        const out = this.redact(body);
+        return out.length > maxLength ? `${out.slice(0, maxLength)}… (truncated)` : out;
     }
 }

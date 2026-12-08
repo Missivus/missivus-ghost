@@ -9,11 +9,12 @@ import type {FetchLike, Logger} from './contracts.ts';
 import {nullLogger} from './contracts.ts';
 import {normaliseEndpoint} from './endpoint.ts';
 import {GraphError} from './errors.ts';
+import {errorText, request, REQUEST_TIMEOUT_MS} from './http.ts';
+import type {HttpReply} from './http.ts';
 import {forceFrom} from './mime.ts';
 import type {Attachment, Message} from './message.ts';
 import {Redactor} from './redactor.ts';
 import type {TokenProvider} from './token-provider.ts';
-import {errorText} from './token-provider.ts';
 
 /** A single fileAttachment must be under 3 MB; above that Graph requires an upload session. */
 export const LARGE_ATTACHMENT_THRESHOLD = 3145728;
@@ -26,17 +27,14 @@ export const UPLOAD_CHUNK_BYTES = 3276800;
 
 export const API_VERSION = 'v1.0';
 
-interface HttpReply {
-    status: number;
-    body: string;
-}
-
 export interface GraphMailerOptions {
     sender: string;
     saveToSentItems?: boolean;
     graphBaseUrl?: string;
     logger?: Logger;
     redactor?: Redactor;
+    /** Per request; 30 seconds by default. */
+    timeoutMs?: number;
 }
 
 /**
@@ -60,6 +58,7 @@ export class GraphMailer {
     private readonly saveToSentItems: boolean;
     private readonly graphBaseUrl: string;
     private readonly logger: Logger;
+    private readonly timeoutMs: number;
 
     constructor(tokens: TokenProvider, fetchFn: FetchLike, options: GraphMailerOptions) {
         this.tokens = tokens;
@@ -70,6 +69,7 @@ export class GraphMailer {
         // A bearer token goes to this host. It is refused unless it is a bare https origin.
         this.graphBaseUrl = normaliseEndpoint(options.graphBaseUrl ?? 'https://graph.microsoft.com', 'graph_base_url');
         this.logger = options.logger ?? nullLogger;
+        this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
     }
 
     /** @throws GraphError on any failure. Never returns false, never fails quietly. */
@@ -214,7 +214,7 @@ export class GraphMailer {
             try {
                 // No Authorization header: uploadUrl is pre-authenticated for Microsoft's upload
                 // host, and attaching our Graph bearer token to a different host would leak it.
-                const raw = await this.fetchFn(uploadUrl, {
+                chunkResponse = await request(this.fetchFn, uploadUrl, {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/octet-stream',
@@ -222,8 +222,7 @@ export class GraphMailer {
                         'Content-Range': `bytes ${String(offset)}-${String(end)}/${String(total)}`
                     },
                     body: chunk
-                });
-                chunkResponse = {status: raw.status, body: await raw.text()};
+                }, this.timeoutMs);
             } catch (err) {
                 // The upload URL is itself a credential — anyone holding it can write to that
                 // draft — so it is masked out of the message rather than left for a log to keep.
@@ -281,15 +280,14 @@ export class GraphMailer {
 
     private async post(url: string, body: string, contentType: string, token: string): Promise<HttpReply> {
         try {
-            const response = await this.fetchFn(url, {
+            return await request(this.fetchFn, url, {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,
                     'Content-Type': contentType
                 },
                 body
-            });
-            return {status: response.status, body: await response.text()};
+            }, this.timeoutMs);
         } catch (err) {
             // A transport failure must surface as a GraphError like every other failure, or it
             // would sail past a host's catch and skip its failure policy entirely.
