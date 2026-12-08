@@ -7,6 +7,8 @@ All notable changes to Missivus for Ghost. The format follows
 
 ## [Unreleased]
 
+- ci: GitHub builds both npm packages and attaches them to the Release with their SHA-256.
+
 ## [0.1.2] — 2026-12-08
 
 ### Security
