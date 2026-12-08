@@ -458,7 +458,7 @@ algorithm that Entra also accepts. This should not be necessary — please open 
 ## Getting help
 
 Open an issue at
-<https://github.com/Solvetus/missivus-ghost/issues>. Never paste a client secret,
+<https://github.com/Missivus/missivus-ghost/issues>. Never paste a client secret,
 a certificate, or a PEM file into an issue.
 
 If you would rather have this set up for you, [Solvetus](https://solvetus.com) does paid

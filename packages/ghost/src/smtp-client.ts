@@ -5,7 +5,7 @@
  * has explicitly configured a fallback SMTP server, the unmodified MIME message is relayed there
  * after a Graph failure. Supports implicit TLS and AUTH PLAIN; deliberately nothing more.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import net from 'node:net';

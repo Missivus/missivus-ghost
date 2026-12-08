@@ -7,7 +7,7 @@
   "homepage": "https://missivus.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Solvetus/missivus-ghost.git",
+    "url": "git+https://github.com/Missivus/missivus-ghost.git",
     "directory": "packages/graph-transport"
   },
   "type": "module",

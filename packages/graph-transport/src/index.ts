@@ -2,7 +2,7 @@
  * Missivus — send email through the Microsoft Graph API with application permissions and a
  * shared mailbox. No SMTP, no user login. Free, GPLv3.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import type {FetchLike, Logger, TokenCache} from './contracts.ts';

@@ -6,7 +6,7 @@
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Solvetus/missivus-ghost.git"
+    "url": "git+https://github.com/Missivus/missivus-ghost.git"
   },
   "engines": {
     "node": ">=20"

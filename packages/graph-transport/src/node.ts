@@ -5,7 +5,7 @@
  * PKCS#1 private key, so the file-plus-passphrase shape the install guide produces is converted
  * here with node:crypto and handed to the core as clean PEM strings.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import {createPrivateKey} from 'node:crypto';

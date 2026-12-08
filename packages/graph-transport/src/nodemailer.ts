@@ -5,7 +5,7 @@
  * ({name, version, send}), so this module has no runtime dependency on nodemailer itself — the
  * host application supplies nodemailer and calls `nodemailer.createTransport(...)` with it.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import type {GraphMailer} from './graph-mailer.ts';

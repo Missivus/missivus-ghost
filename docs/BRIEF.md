@@ -48,9 +48,9 @@ Two deliverables, decided:
 2. **`missivus-ghost`** — the Ghost integration in `packages/ghost/`, published as
    `@missivus/ghost` (or a plain module if npm scope proves awkward — decide, record).
 
-Repo: `Solvetus/missivus-ghost` (public GitHub — create with `gh repo create Solvetus/missivus-ghost --public`
+Repo: `Missivus/missivus-ghost` (public GitHub — create with `gh repo create Missivus/missivus-ghost --public`
 if absent). Monorepo (npm workspaces), local folder is this one, remote
-`git@github.com:Solvetus/missivus-ghost.git`, branch `main`. Commit identity from the
+`git@github.com:Missivus/missivus-ghost.git`, branch `main`. Commit identity from the
 `~/.gitconfig` includeIf for `/Users/rds/Projects/Solvetus/`. Do NOT publish to npm — the owner
 does that; produce the tarballs with `npm pack` and document the publish steps.
 

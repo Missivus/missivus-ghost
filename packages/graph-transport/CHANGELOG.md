@@ -9,8 +9,8 @@ All notable changes to Missivus for Ghost. The format follows
 
 First release. The fourth Missivus platform, after
 [Matomo](https://github.com/Solvetus/missivus-matomo),
-[WordPress](https://github.com/Solvetus/missivus-wordpress) and
-[Nextcloud](https://github.com/Solvetus/missivus-nextcloud) — and the first JavaScript member of
+[WordPress](https://github.com/Missivus/missivus-wordpress) and
+[Nextcloud](https://github.com/Missivus/missivus-nextcloud) — and the first JavaScript member of
 the family: the Graph transport here is a TypeScript port of the family's PHP class (from
 missivus-matomo v0.1.4, including the endpoint-URL redaction fix from its issue #1), reusable on
 Node ≥ 20 and Cloudflare Workers.
@@ -52,4 +52,4 @@ Node ≥ 20 and Cloudflare Workers.
   the setup welcome email all routed through the shim, each failing loudly with the real
   Microsoft `AADSTS` error in Ghost's own log.
 
-[0.1.0]: https://github.com/Solvetus/missivus-ghost/releases/tag/v0.1.0
+[0.1.0]: https://github.com/Missivus/missivus-ghost/releases/tag/v0.1.0

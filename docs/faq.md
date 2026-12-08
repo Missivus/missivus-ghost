@@ -90,5 +90,5 @@ network, configured by the same `mail__options__*` env vars Ghost already uses. 
 
 ### Where do I report a bug? A vulnerability?
 
-Bugs: <https://github.com/Solvetus/missivus-ghost/issues>. Vulnerabilities:
+Bugs: <https://github.com/Missivus/missivus-ghost/issues>. Vulnerabilities:
 `security@missivus.com`, not a public issue. Never paste a secret or a PEM into either.

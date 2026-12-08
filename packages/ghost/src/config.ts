@@ -6,7 +6,7 @@
  * `mail__options__*` env vars, or a Ghost config.*.json file. Secrets are never logged; every
  * string leaving the shim passes the transport's Redactor.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import {readFileSync} from 'node:fs';

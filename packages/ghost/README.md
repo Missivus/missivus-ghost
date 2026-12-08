@@ -8,7 +8,7 @@ permissions and a shared mailbox. No SMTP, no user login. Free, GPLv3.**
 > password resets, notifications.
 
 Ghost 6 resolves `mail.transport` through a closed list with no custom-transport hook
-([PLAN.md](https://github.com/Solvetus/missivus-ghost/blob/main/PLAN.md) §3 has the evidence), so
+([PLAN.md](https://github.com/Missivus/missivus-ghost/blob/main/PLAN.md) §3 has the evidence), so
 Missivus for Ghost runs as a tiny local **SMTP-to-Graph shim**: Ghost keeps its own supported
 SMTP configuration and points it at `missivus-ghost`, which hands each message to
 [`@missivus/graph-transport`](https://www.npmjs.com/package/@missivus/graph-transport). Nothing
@@ -47,13 +47,13 @@ Ghost's `config.production.json` carries everything — one source of truth for 
 
 The full walkthrough — Entra app registration, `Mail.Send` application permission, shared
 mailbox, the Exchange application access policy, systemd unit and docker-compose examples — is in
-[docs/INSTALL.md](https://github.com/Solvetus/missivus-ghost/blob/main/docs/INSTALL.md).
+[docs/INSTALL.md](https://github.com/Missivus/missivus-ghost/blob/main/docs/INSTALL.md).
 
 When configured, this software connects to `login.microsoftonline.com` and
 `graph.microsoft.com`. No other external service is contacted.
 
-Part of [Solvetus/missivus-ghost](https://github.com/Solvetus/missivus-ghost). Security review:
-[docs/SECURITY.md](https://github.com/Solvetus/missivus-ghost/blob/main/docs/SECURITY.md);
+Part of [Missivus/missivus-ghost](https://github.com/Missivus/missivus-ghost). Security review:
+[docs/SECURITY.md](https://github.com/Missivus/missivus-ghost/blob/main/docs/SECURITY.md);
 vulnerabilities to `security@missivus.com`.
 
 > Missivus is free and open source (GPLv3). If you would rather not do the Entra and Exchange

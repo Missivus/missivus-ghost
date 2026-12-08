@@ -9,7 +9,7 @@
  * Failure policy: a deliver() rejection becomes a 554 reply whose text is the (already redacted)
  * error message, so the Microsoft error lands verbatim in Ghost's own log — loud, never silent.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import net from 'node:net';

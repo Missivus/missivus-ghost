@@ -1,7 +1,7 @@
 /**
  * Missivus — send email through the Microsoft Graph API.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import {base64Encode, utf8Encode} from './base64.ts';

@@ -69,13 +69,13 @@ const mailer = createGraphTransport({
 The Microsoft side — app registration, `Mail.Send` application permission, shared mailbox, and
 the Exchange application access policy that locks the credential to that one mailbox — is spelled
 out click by click in
-[docs/INSTALL.md](https://github.com/Solvetus/missivus-ghost/blob/main/docs/INSTALL.md).
+[docs/INSTALL.md](https://github.com/Missivus/missivus-ghost/blob/main/docs/INSTALL.md).
 
 When configured, this library connects to `login.microsoftonline.com` and `graph.microsoft.com`.
 No other external service is contacted.
 
-Part of [Solvetus/missivus-ghost](https://github.com/Solvetus/missivus-ghost). Security review:
-[docs/SECURITY.md](https://github.com/Solvetus/missivus-ghost/blob/main/docs/SECURITY.md);
+Part of [Missivus/missivus-ghost](https://github.com/Missivus/missivus-ghost). Security review:
+[docs/SECURITY.md](https://github.com/Missivus/missivus-ghost/blob/main/docs/SECURITY.md);
 vulnerabilities to `security@missivus.com`.
 
 > Missivus is free and open source (GPLv3). If you would rather not do the Entra and Exchange

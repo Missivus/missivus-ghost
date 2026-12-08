@@ -308,7 +308,7 @@ via `gh`. Vault log line at the end.
 | Nodemailer adapter exported separately | §4.1 `nodemailer.ts`, subpath export |
 | redaction discipline, described-not-echoed URLs | §8 |
 | `missivus-ghost` in `packages/ghost` as `@missivus/ghost` | decided: the npm scope `@missivus` is used for both; recorded here |
-| repo create, remote, includeIf identity | done first (repo `Solvetus/missivus-ghost`, first commit under the Solvetus includeIf identity) |
+| repo create, remote, includeIf identity | done first (repo `Missivus/missivus-ghost`, first commit under the Solvetus includeIf identity) |
 | read Ghost mail internals first | §2/§3, all cited |
 | seam order 1 → 2 → STOP | §3: option 1 impossible (evidence), option 2 chosen, STOP not triggered |
 | prove invite/magic-link/password-reset/test-email | §3.4/§3.5, smoke in §9 — with the mail-route-removed caveat recorded |

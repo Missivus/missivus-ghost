@@ -6,7 +6,7 @@
  * reply — nothing is ever swallowed. The optional fallback (default OFF) relays the unmodified
  * message to an operator-configured SMTP server after the failure is logged.
  *
- * @link    https://github.com/Solvetus/missivus-ghost
+ * @link    https://github.com/Missivus/missivus-ghost
  * @license https://www.gnu.org/licenses/gpl-3.0.html GPL v3 or later
  */
 import type {GraphMailer, Logger} from '@missivus/graph-transport';
